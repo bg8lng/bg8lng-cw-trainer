@@ -1,0 +1,316 @@
+package com.dshgo.lcwo;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Intent;
+import android.view.View;
+import android.widget.TextView;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.dshgo.lcwo.data.ProgressStore;
+import com.dshgo.lcwo.data.SessionRecord;
+import com.dshgo.lcwo.data.SettingsStore;
+import com.dshgo.lcwo.ui.CopyPracticeActivity;
+import com.dshgo.lcwo.ui.KochPracticeActivity;
+import com.dshgo.lcwo.ui.MorseMachineActivity;
+import com.dshgo.lcwo.ui.SettingsActivity;
+import com.dshgo.lcwo.ui.Text2CwActivity;
+import com.google.android.material.slider.Slider;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.textfield.TextInputEditText;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowSystemClock;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.time.Duration;
+import java.util.List;
+
+/** End-to-end-ish tests of the most important training flows using real views. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+public class BehaviorSmokeTest {
+
+    @Test
+    public void kochLessonCanBeCheckedAndAdvancesProgress() throws Exception {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        Intent i = new Intent(ApplicationProvider.getApplicationContext(), KochPracticeActivity.class);
+        i.putExtra(KochPracticeActivity.EXTRA_LESSON, 1);
+        ActivityController<KochPracticeActivity> controller =
+                Robolectric.buildActivity(KochPracticeActivity.class, i).setup();
+        KochPracticeActivity activity = controller.get();
+        // The lesson now opens in learning mode; switch to the copy test first.
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.kochLearnPanel).getVisibility());
+        assertEquals(View.GONE, activity.findViewById(R.id.playerCard).getVisibility());
+        activity.findViewById(R.id.btnKochStartTest).performClick();
+
+        Field sentField = KochPracticeActivity.class.getDeclaredField("sentText");
+        sentField.setAccessible(true);
+        String sent = (String) sentField.get(activity);
+        assertNotNull(sent);
+        assertTrue(sent.split(" ").length > 1);
+
+        // Simulate "the CW audio has finished" directly instead of waiting for
+        // an emulated AudioTrack (Robolectric does not play real audio).
+        Method finished = KochPracticeActivity.class.getDeclaredMethod("onPlaybackFinished");
+        finished.setAccessible(true);
+        finished.invoke(activity);
+
+        TextInputEditText input = activity.findViewById(R.id.answerInput);
+        input.setText(sent);
+        activity.findViewById(R.id.btnCheck).performClick();
+
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.resultCard).getVisibility());
+        assertEquals("100%", ((TextView) activity.findViewById(R.id.resultAccuracy)).getText().toString());
+        ProgressStore fresh = new ProgressStore(ApplicationProvider.getApplicationContext());
+        assertEquals(100, fresh.getLessonBest(1));
+        assertEquals(2, fresh.getCurrentLesson());
+        assertEquals(1, fresh.getCompletedLessons());
+        List<SessionRecord> history = fresh.getHistory(5);
+        assertEquals(1, history.size());
+        assertEquals(SessionRecord.MODE_KOCH, history.get(0).mode);
+        assertEquals(100.0, history.get(0).accuracyPct, 0.001);
+
+        // The primary action becomes "next lesson".
+        activity.findViewById(R.id.btnResultPrimary).performClick();
+        assertEquals(View.GONE, activity.findViewById(R.id.resultCard).getVisibility());
+        assertEquals("U", ((TextView) activity.findViewById(R.id.lessonNewChar)).getText().toString());
+        assertEquals("第 2 课", ((com.google.android.material.appbar.MaterialToolbar)
+                activity.findViewById(R.id.toolbar)).getTitle().toString());
+        // Passing a lesson leads to learning the next character, not straight
+        // into another copy test.
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.kochLearnPanel).getVisibility());
+        assertEquals(View.GONE, activity.findViewById(R.id.playerCard).getVisibility());
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void wrongKochAnswerIsHighlightedInResult() throws Exception {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        Intent i = new Intent(ApplicationProvider.getApplicationContext(), KochPracticeActivity.class);
+        i.putExtra(KochPracticeActivity.EXTRA_LESSON, 1);
+        ActivityController<KochPracticeActivity> controller =
+                Robolectric.buildActivity(KochPracticeActivity.class, i).setup();
+        KochPracticeActivity activity = controller.get();
+        activity.findViewById(R.id.btnKochStartTest).performClick();
+        Method finished = KochPracticeActivity.class.getDeclaredMethod("onPlaybackFinished");
+        finished.setAccessible(true);
+        finished.invoke(activity);
+        activity.findViewById(R.id.answerInput).setEnabled(true);
+        ((TextInputEditText) activity.findViewById(R.id.answerInput)).setText("ZZZZZ");
+        activity.findViewById(R.id.btnCheck).performClick();
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.resultCard).getVisibility());
+        assertNotNull(activity.findViewById(R.id.resultSent));
+        assertTrue(activity.findViewById(R.id.resultGroups).getVisibility() == View.VISIBLE);
+        ProgressStore fresh = new ProgressStore(ApplicationProvider.getApplicationContext());
+        assertEquals(1, fresh.getCurrentLesson());
+        assertTrue(fresh.getLessonBest(1) < 90);
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void kochLearningModeCountsTimeWithoutFinishingATest() {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        Intent i = new Intent(ApplicationProvider.getApplicationContext(), KochPracticeActivity.class);
+        i.putExtra(KochPracticeActivity.EXTRA_LESSON, 1);
+        ActivityController<KochPracticeActivity> controller =
+                Robolectric.buildActivity(KochPracticeActivity.class, i).setup();
+        KochPracticeActivity activity = controller.get();
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.kochLearnPanel).getVisibility());
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.kochNewCharsContainer).getVisibility());
+        assertNotNull(activity.findViewById(R.id.btnKochPracticePlay));
+        ChipGroup options = activity.findViewById(R.id.kochPracticeOptions);
+        assertTrue(options.getChildCount() >= 2);
+        // Simulate 75 seconds of study in learning mode, then leave the screen.
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(75));
+        controller.pause();
+        ProgressStore fresh = new ProgressStore(ApplicationProvider.getApplicationContext());
+        assertTrue(fresh.getTodaySeconds() >= 75);
+        assertTrue(fresh.getSummary().totalSeconds >= 75);
+        assertEquals(0, fresh.getHistory(5).size());
+        controller.stop().destroy();
+    }
+
+    @Test
+    public void learnModeOptionsJudgeCorrectAndWrongAnswers() throws Exception {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        Intent i = new Intent(ApplicationProvider.getApplicationContext(), KochPracticeActivity.class);
+        i.putExtra(KochPracticeActivity.EXTRA_LESSON, 1);
+        ActivityController<KochPracticeActivity> controller =
+                Robolectric.buildActivity(KochPracticeActivity.class, i).setup();
+        KochPracticeActivity activity = controller.get();
+        ChipGroup options = activity.findViewById(R.id.kochPracticeOptions);
+        assertTrue(options.getChildCount() >= 2);
+
+        // Pretend the hidden character "K" has just finished playing.
+        Field charField = KochPracticeActivity.class.getDeclaredField("learnChar");
+        charField.setAccessible(true);
+        charField.setChar(activity, 'K');
+        Field playingField = KochPracticeActivity.class.getDeclaredField("learnPlaying");
+        playingField.setAccessible(true);
+        playingField.setBoolean(activity, false);
+        Method update = KochPracticeActivity.class.getDeclaredMethod("updateLearnButtons");
+        update.setAccessible(true);
+        update.invoke(activity);
+
+        Chip chipK = null;
+        Chip chipM = null;
+        for (int idx = 0; idx < options.getChildCount(); idx++) {
+            Chip c = (Chip) options.getChildAt(idx);
+            if ("K".contentEquals(c.getText())) chipK = c;
+            if ("M".contentEquals(c.getText())) chipM = c;
+        }
+        assertNotNull(chipK);
+        assertNotNull(chipM);
+
+        chipM.performClick();
+        assertEquals(activity.getString(R.string.koch_practice_wrong, "M", "K"),
+                ((TextView) activity.findViewById(R.id.kochPracticeFeedback)).getText().toString());
+        assertEquals("K", ((TextView) activity.findViewById(R.id.kochPracticeChar))
+                .getText().toString());
+        assertFalse(chipK.isEnabled());
+
+        // Reset the answer state and choose the correct option.
+        Field answeredField = KochPracticeActivity.class.getDeclaredField("learnAnswered");
+        answeredField.setAccessible(true);
+        answeredField.setBoolean(activity, false);
+        Field selectedField = KochPracticeActivity.class.getDeclaredField("learnSelected");
+        selectedField.setAccessible(true);
+        selectedField.setChar(activity, '?');
+        charField.setChar(activity, 'K');
+        update.invoke(activity);
+        chipK.performClick();
+        assertEquals(activity.getString(R.string.koch_practice_correct, "K"),
+                ((TextView) activity.findViewById(R.id.kochPracticeFeedback)).getText().toString());
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void sessionRecordingDoesNotDoubleCountLearningTime() {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        store.addLearningTime(75);
+        store.recordSession(SessionRecord.MODE_GROUPS, "test", 20, 0, 100, 60, 15, null);
+        ProgressStore.Summary s = store.getSummary();
+        assertEquals(75, s.todaySeconds);
+        assertEquals(75, s.totalSeconds);
+        assertEquals(1, s.totalSessions);
+        assertEquals(20, s.totalChars);
+        assertEquals(1, store.getHistory(5).size());
+    }
+
+    @Test
+    public void copyGroupSessionIsSaved() throws Exception {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        Intent i = new Intent(ApplicationProvider.getApplicationContext(), CopyPracticeActivity.class);
+        i.putExtra(CopyPracticeActivity.EXTRA_MODE, CopyPracticeActivity.MODE_GROUPS);
+        ActivityController<CopyPracticeActivity> controller =
+                Robolectric.buildActivity(CopyPracticeActivity.class, i).setup();
+        CopyPracticeActivity activity = controller.get();
+        Field sentField = CopyPracticeActivity.class.getDeclaredField("sentText");
+        sentField.setAccessible(true);
+        String sent = (String) sentField.get(activity);
+        Field phaseField = CopyPracticeActivity.class.getDeclaredField("phase");
+        phaseField.setAccessible(true);
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Class<? extends Enum> phaseClass = (Class<? extends Enum>) Class.forName(
+                "com.dshgo.lcwo.ui.CopyPracticeActivity$Phase");
+        @SuppressWarnings("unchecked")
+        Object finished = Enum.valueOf(phaseClass, "FINISHED");
+        phaseField.set(activity, finished);
+        ((TextInputEditText) activity.findViewById(R.id.answerInput)).setText(sent);
+        activity.findViewById(R.id.btnCheck).performClick();
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.resultCard).getVisibility());
+        ProgressStore fresh = new ProgressStore(ApplicationProvider.getApplicationContext());
+        List<SessionRecord> history = fresh.getHistory(5);
+        assertEquals(1, history.size());
+        assertEquals(SessionRecord.MODE_GROUPS, history.get(0).mode);
+        assertEquals(100.0, history.get(0).accuracyPct, 0.001);
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void morseMachineAcceptsCorrectAnswer() throws Exception {
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        new SettingsStore(ApplicationProvider.getApplicationContext()).setMmLesson(1);
+        ActivityController<MorseMachineActivity> controller =
+                Robolectric.buildActivity(MorseMachineActivity.class).setup();
+        MorseMachineActivity activity = controller.get();
+        Field currentField = MorseMachineActivity.class.getDeclaredField("currentChar");
+        currentField.setAccessible(true);
+        char current = currentField.getChar(activity);
+        assertTrue("Expect a real character to practise", current != '?');
+        ((TextInputEditText) activity.findViewById(R.id.mmAnswerInput))
+                .setText(String.valueOf(current));
+        activity.findViewById(R.id.btnMmSubmit).performClick();
+        assertEquals(String.valueOf(current),
+                ((TextView) activity.findViewById(R.id.mmTargetChar)).getText().toString());
+        assertEquals(activity.getString(R.string.mm_correct, current),
+                ((TextView) activity.findViewById(R.id.mmFeedback)).getText().toString());
+        ProgressStore fresh = new ProgressStore(ApplicationProvider.getApplicationContext());
+        assertEquals(1, fresh.getMmCount());
+        assertTrue(fresh.getWeakChars(10).size() >= 1);
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void textToCwUpdatesLiveAndIgnoresUnsupportedCharacters() {
+        Text2CwActivity activity = Robolectric.buildActivity(Text2CwActivity.class).setup().get();
+        TextInputEditText input = activity.findViewById(R.id.t2cInput);
+        assertEquals("CQ CQ DE BG8LNG K", input.getText().toString());
+        input.setText("SOS 中文");
+        assertEquals("... --- ...",
+                ((TextView) activity.findViewById(R.id.morseOutput)).getText().toString());
+        TextView stats = activity.findViewById(R.id.t2cStats);
+        assertTrue(stats.getText().toString().contains("3"));
+        assertTrue(stats.getText().toString().contains("2"));
+        input.setText("中文");
+        assertEquals(activity.getString(R.string.t2c_invalid) + activity.getString(
+                        R.string.t2c_stats_skipped, 2),
+                stats.getText().toString());
+    }
+
+    @Test
+    public void settingsSlidersReflectStoredValues() {
+        SettingsStore store = new SettingsStore(ApplicationProvider.getApplicationContext());
+        store.setCharSpeed(12);
+        store.setEffSpeed(8);
+        store.setToneHz(700);
+        store.setVolumePercent(60);
+        store.setDailyGoalMinutes(25);
+        SettingsActivity activity =
+                Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        Slider charSpeed = activity.findViewById(R.id.sliderCharSpeed);
+        Slider effSpeed = activity.findViewById(R.id.sliderEffSpeed);
+        assertEquals(12f, charSpeed.getValue(), 0.001f);
+        assertEquals(8f, effSpeed.getValue(), 0.001f);
+        assertEquals(12f, effSpeed.getValueTo(), 0.001f);
+        assertEquals("12 WPM", ((TextView) activity.findViewById(R.id.charSpeedValue))
+                .getText().toString());
+        assertEquals("700 Hz", ((TextView) activity.findViewById(R.id.toneValue))
+                .getText().toString());
+        assertEquals("60%", ((TextView) activity.findViewById(R.id.volumeValue))
+                .getText().toString());
+        assertEquals("25 分钟", ((TextView) activity.findViewById(R.id.dailyGoalValue))
+                .getText().toString());
+    }
+}

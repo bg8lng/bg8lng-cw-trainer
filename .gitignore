@@ -1,0 +1,23 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+/.cxx
+build/
+captures/
+.externalNativeBuild
+app/build/
+
+# Release signing material must stay outside the public repository.
+/keystore.properties
+/keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+/signing/
+
+# Local build and IDE artifacts.
+*.apk
+*.aab
+.DS_Store
