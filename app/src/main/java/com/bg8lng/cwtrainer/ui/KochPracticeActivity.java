@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
@@ -73,6 +75,26 @@ public class KochPracticeActivity extends BaseCwActivity {
     private char learnSelected = '?';
     private boolean learnAnswered = false;
     private boolean learnPlaying = false;
+    private boolean learnHadError = false;
+    private boolean learnAutoAdvancePending = false;
+    private final Handler learnHandler = new Handler(Looper.getMainLooper());
+    private final Runnable learnNextRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (uiMode != Mode.LEARN || !learnAutoAdvancePending) return;
+            learnAutoAdvancePending = false;
+            startNextLearnCharacter();
+        }
+    };
+    private final Runnable learnReplayRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (uiMode != Mode.LEARN || learnPlaying || learnAnswered) return;
+            learnSelected = '?';
+            updateLearnButtons();
+            playLearnAudio();
+        }
+    };
 
     private androidx.core.widget.NestedScrollView scrollView;
     private TextView lessonEyebrow;
@@ -128,6 +150,8 @@ public class KochPracticeActivity extends BaseCwActivity {
     private MaterialButton btnKochPracticePlay;
     private MaterialButton btnKochPracticeNext;
     private MaterialButton btnKochStartTest;
+    private View advancedOptionsCard;
+    private CopyInputController copyInput;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -137,6 +161,7 @@ public class KochPracticeActivity extends BaseCwActivity {
         lesson = KochCourse.clampLesson(getIntent().getIntExtra(EXTRA_LESSON, 1));
         bindViews();
         setupSettingsToolbar(toolbar, getString(R.string.koch_title, lesson));
+        copyInput = new CopyInputController(this);
         setupChips();
         setupLearnPanel();
         updateLessonHeader();
@@ -200,6 +225,7 @@ public class KochPracticeActivity extends BaseCwActivity {
         btnKochPracticePlay = findViewById(R.id.btnKochPracticePlay);
         btnKochPracticeNext = findViewById(R.id.btnKochPracticeNext);
         btnKochStartTest = findViewById(R.id.btnKochStartTest);
+        advancedOptionsCard = findViewById(R.id.advancedOptionsCard);
 
         playerTitle.setText(R.string.player_title_send);
         inputHelper.setText(R.string.input_helper_copy);
@@ -371,6 +397,9 @@ public class KochPracticeActivity extends BaseCwActivity {
     private void applyModeChange(Mode target) {
         player.stop();
         previewPlayer.stop();
+        learnHandler.removeCallbacks(learnNextRunnable);
+        learnHandler.removeCallbacks(learnReplayRunnable);
+        learnAutoAdvancePending = false;
         learnPlaying = false;
         if (waveView != null) waveView.setActive(false);
         applyKeepScreenOn(false);
@@ -389,6 +418,9 @@ public class KochPracticeActivity extends BaseCwActivity {
     private void configureModeUI() {
         boolean learn = uiMode == Mode.LEARN;
         kochLearnPanel.setVisibility(learn ? View.VISIBLE : View.GONE);
+        if (advancedOptionsCard != null) {
+            advancedOptionsCard.setVisibility(learn ? View.GONE : View.VISIBLE);
+        }
         kochDurationTitle.setVisibility(learn ? View.GONE : View.VISIBLE);
         durationChips.setVisibility(learn ? View.GONE : View.VISIBLE);
         if (learn) {
@@ -409,12 +441,17 @@ public class KochPracticeActivity extends BaseCwActivity {
     }
 
     private void resetLearnPractice() {
+        learnHandler.removeCallbacks(learnNextRunnable);
+        learnHandler.removeCallbacks(learnReplayRunnable);
         player.stop();
         learnPlaying = false;
+        learnAutoAdvancePending = false;
+        learnHadError = false;
         learnChar = '?';
         learnSelected = '?';
         learnAnswered = false;
         applyKeepScreenOn(false);
+        kochPracticeChar.setTextColor(ContextCompat.getColor(this, R.color.md_primary));
         kochPracticeFeedback.setText(R.string.koch_practice_ready);
         kochPracticeFeedback.setTextColor(ContextCompat.getColor(this,
                 R.color.md_on_surface_variant));
@@ -426,14 +463,17 @@ public class KochPracticeActivity extends BaseCwActivity {
         boolean showAnswer = hasChar && learnAnswered;
         kochPracticeChar.setText(showAnswer
                 ? String.valueOf(learnChar) : getString(R.string.koch_practice_placeholder));
+        kochPracticeChar.setTextColor(ContextCompat.getColor(this,
+                showAnswer ? R.color.md_success : R.color.md_primary));
         kochPracticePattern.setText(showAnswer
                 ? getString(R.string.koch_practice_pattern_format, MorseTable.pattern(learnChar))
                 : "");
         btnKochPracticePlay.setText(hasChar
                 ? R.string.koch_practice_btn_replay : R.string.koch_practice_btn_play);
-        btnKochPracticePlay.setEnabled(!learnPlaying);
-        btnKochPracticeNext.setEnabled(!learnPlaying);
-        boolean optionsEnabled = hasChar && !learnPlaying && !learnAnswered;
+        boolean busy = learnPlaying || learnAutoAdvancePending;
+        btnKochPracticePlay.setEnabled(!busy);
+        btnKochPracticeNext.setEnabled(!busy);
+        boolean optionsEnabled = hasChar && !busy && !learnAnswered;
         int normalBg = ContextCompat.getColor(this, R.color.md_primary_container);
         int normalFg = ContextCompat.getColor(this, R.color.md_on_primary_container);
         int okBg = ContextCompat.getColor(this, R.color.md_success_container);
@@ -444,8 +484,9 @@ public class KochPracticeActivity extends BaseCwActivity {
             Chip chip = (Chip) kochPracticeOptions.getChildAt(i);
             if (chip.getText() == null || chip.getText().length() == 0) continue;
             char opt = chip.getText().charAt(0);
-            boolean isCorrect = learnAnswered && hasChar && opt == learnChar;
-            boolean isWrongPick = learnAnswered && opt == learnSelected && opt != learnChar;
+            boolean isCorrect = showAnswer && opt == learnChar;
+            boolean isWrongPick = !showAnswer && hasChar && learnSelected != '?'
+                    && opt == learnSelected;
             if (isCorrect) {
                 chip.setChipBackgroundColor(ColorStateList.valueOf(okBg));
                 chip.setTextColor(okFg);
@@ -475,40 +516,63 @@ public class KochPracticeActivity extends BaseCwActivity {
     }
 
     private void onLearnPlayClicked() {
-        if (uiMode != Mode.LEARN || learnPlaying) return;
+        if (uiMode != Mode.LEARN || learnPlaying || learnAutoAdvancePending) return;
+        learnHandler.removeCallbacks(learnReplayRunnable);
+        learnSelected = '?';
         if (learnChar == '?') {
             learnChar = pickLearnChar();
             learnSelected = '?';
             learnAnswered = false;
+            learnHadError = false;
         }
         updateLearnButtons();
         playLearnAudio();
     }
 
     private void onLearnNextClicked() {
-        if (uiMode != Mode.LEARN || learnPlaying) return;
+        if (uiMode != Mode.LEARN || learnPlaying || learnAutoAdvancePending) return;
+        learnHandler.removeCallbacks(learnReplayRunnable);
+        learnHandler.removeCallbacks(learnNextRunnable);
+        startNextLearnCharacter();
+    }
+
+    private void startNextLearnCharacter() {
+        if (uiMode != Mode.LEARN) return;
+        learnHandler.removeCallbacks(learnReplayRunnable);
         learnChar = pickLearnChar();
         learnSelected = '?';
         learnAnswered = false;
+        learnHadError = false;
         updateLearnButtons();
         playLearnAudio();
     }
 
     private void onLearnOptionClicked(char option) {
-        if (uiMode != Mode.LEARN || learnPlaying || learnChar == '?' || learnAnswered) return;
-        learnAnswered = true;
-        learnSelected = option;
-        updateLearnButtons();
+        if (uiMode != Mode.LEARN || learnPlaying || learnChar == '?'
+                || learnAnswered || learnAutoAdvancePending) return;
+        learnHandler.removeCallbacks(learnReplayRunnable);
+        learnHandler.removeCallbacks(learnNextRunnable);
         if (option == learnChar) {
+            learnSelected = option;
+            learnAnswered = true;
+            learnHadError = false;
+            learnAutoAdvancePending = true;
+            updateLearnButtons();
             kochPracticeFeedback.setText(getString(R.string.koch_practice_correct,
                     String.valueOf(learnChar)));
             kochPracticeFeedback.setTextColor(ContextCompat.getColor(this, R.color.md_success));
             hapticSuccess();
+            learnHandler.postDelayed(learnNextRunnable, 650);
         } else {
+            learnSelected = option;
+            learnAnswered = false;
+            learnHadError = true;
+            updateLearnButtons();
             kochPracticeFeedback.setText(getString(R.string.koch_practice_wrong,
-                    String.valueOf(option), String.valueOf(learnChar)));
+                    String.valueOf(option)));
             kochPracticeFeedback.setTextColor(ContextCompat.getColor(this, R.color.md_error));
             hapticError();
+            learnHandler.postDelayed(learnReplayRunnable, 650);
         }
     }
 
@@ -516,7 +580,7 @@ public class KochPracticeActivity extends BaseCwActivity {
         if (uiMode != Mode.LEARN || learnChar == '?' || learnPlaying) return;
         learnPlaying = true;
         updateLearnButtons();
-        if (!learnAnswered) {
+        if (!learnAnswered && !learnHadError) {
             kochPracticeFeedback.setText(R.string.koch_practice_playing);
             kochPracticeFeedback.setTextColor(ContextCompat.getColor(this,
                     R.color.md_on_surface_variant));
@@ -530,7 +594,7 @@ public class KochPracticeActivity extends BaseCwActivity {
                         learnPlaying = false;
                         applyKeepScreenOn(false);
                         updateLearnButtons();
-                        if (!learnAnswered) {
+                        if (!learnAnswered && !learnHadError) {
                             kochPracticeFeedback.setText(R.string.koch_practice_finished_hidden);
                             kochPracticeFeedback.setTextColor(ContextCompat.getColor(
                                     KochPracticeActivity.this, R.color.md_on_surface_variant));
@@ -554,7 +618,7 @@ public class KochPracticeActivity extends BaseCwActivity {
         learnPlaying = false;
         applyKeepScreenOn(false);
         updateLearnButtons();
-        if (!learnAnswered) {
+        if (!learnAnswered && !learnHadError) {
             kochPracticeFeedback.setText(R.string.koch_practice_stopped);
             kochPracticeFeedback.setTextColor(ContextCompat.getColor(this,
                     R.color.md_on_surface_variant));
@@ -565,6 +629,7 @@ public class KochPracticeActivity extends BaseCwActivity {
         sessionSettings = cwSettings != null ? cwSettings : settingsStore.getCwSettings();
         sentText = KochCourse.generateSession(lesson, settingsStore.getKochDurationMin(),
                 sessionSettings, random);
+        if (copyInput != null) copyInput.setCandidates(sentText);
         timeline = MorseTimeline.build(sentText, sessionSettings, MorseTimeline.DEFAULT_LEAD_IN_MS);
         lastResult = null;
         lastBestAfter = -1;
@@ -614,7 +679,7 @@ public class KochPracticeActivity extends BaseCwActivity {
         btnCheck.setEnabled(false);
         durationChips.setEnabled(false);
         applyKeepScreenOn(true);
-        player.play(timeline, new MorsePlayer.Listener() {
+        player.play(timeline, advancedPlaybackOptions(), new MorsePlayer.Listener() {
             @Override
             public void onProgress(int percent) {
                 if (phase == Phase.PLAYING) playerProgress.setProgressCompat(percent, true);
@@ -674,11 +739,14 @@ public class KochPracticeActivity extends BaseCwActivity {
     @Override
     protected void onPlaybackStopped() {
         if (uiMode == Mode.LEARN) {
+            learnHandler.removeCallbacks(learnNextRunnable);
+            learnHandler.removeCallbacks(learnReplayRunnable);
+            learnAutoAdvancePending = false;
             if (learnPlaying && kochPracticeFeedback != null) {
                 learnPlaying = false;
                 applyKeepScreenOn(false);
                 updateLearnButtons();
-                if (!learnAnswered) {
+                if (!learnAnswered && !learnHadError) {
                     kochPracticeFeedback.setText(R.string.koch_practice_stopped);
                     kochPracticeFeedback.setTextColor(ContextCompat.getColor(this,
                             R.color.md_on_surface_variant));
@@ -865,5 +933,11 @@ public class KochPracticeActivity extends BaseCwActivity {
             imm.hideSoftInputFromWindow(answerInput.getWindowToken(), 0);
         }
         answerInput.clearFocus();
+    }
+
+    @Override
+    protected void onDestroy() {
+        learnHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

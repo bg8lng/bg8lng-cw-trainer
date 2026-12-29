@@ -9,6 +9,8 @@ import android.os.Process;
 
 import com.bg8lng.cwtrainer.core.MorseTimeline;
 
+import java.util.Random;
+
 /**
  * Low-latency CW synthesiser built on AudioTrack.
  *
@@ -56,11 +58,21 @@ public final class MorsePlayer {
      * Starts playing the timeline. Any previous playback is stopped silently.
      */
     public void play(MorseTimeline timeline, Listener listener) {
+        play(timeline, MorsePlaybackOptions.DRY, listener);
+    }
+
+    /**
+     * Starts playback with optional synthetic band noise and slow random
+     * amplitude fading. Passing null options is equivalent to dry playback.
+     */
+    public void play(MorseTimeline timeline, MorsePlaybackOptions options, Listener listener) {
         if (timeline == null || timeline.isEmpty()) {
             if (listener != null) listener.onFinished();
             return;
         }
         stopInternal();
+        final MorsePlaybackOptions effectiveOptions =
+                options == null ? MorsePlaybackOptions.DRY : options;
 
         final int gen;
         final AudioTrack newTrack;
@@ -96,7 +108,8 @@ public final class MorsePlayer {
                 return;
             }
             final long framesForWorker = frames;
-            worker = new Thread(() -> writeAll(gen, newTrack, timeline, framesForWorker),
+            worker = new Thread(() -> writeAll(gen, newTrack, timeline, framesForWorker,
+                    effectiveOptions),
                     "LcwoMorsePlayer");
             worker.setDaemon(true);
             worker.start();
@@ -206,26 +219,28 @@ public final class MorsePlayer {
         }
     }
 
-    private void writeAll(int gen, AudioTrack t, MorseTimeline timeline, long expectedFrames) {
+    private void writeAll(int gen, AudioTrack t, MorseTimeline timeline, long expectedFrames,
+                          MorsePlaybackOptions options) {
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
         } catch (Exception ignored) {
         }
         try {
+            SignalState signal = new SignalState(options, timeline.getVolumePercent());
             double cursorMs = 0;
             for (MorseTimeline.Tone tone : timeline.getTones()) {
                 if (cancelled || generation != gen) return;
                 if (tone.startMs > cursorMs) {
-                    if (!writeSilence(gen, t, tone.startMs - cursorMs)) return;
+                    if (!writeSilence(gen, t, tone.startMs - cursorMs, signal)) return;
                 }
                 if (!writeTone(gen, t, tone.lengthMs(), timeline.getToneHz(),
-                        timeline.getVolumePercent())) {
+                        timeline.getVolumePercent(), signal)) {
                     return;
                 }
                 cursorMs = tone.endMs;
             }
             if (timeline.getTotalMs() > cursorMs) {
-                if (!writeSilence(gen, t, timeline.getTotalMs() - cursorMs)) return;
+                if (!writeSilence(gen, t, timeline.getTotalMs() - cursorMs, signal)) return;
             }
 
             // Wait until the hardware has actually consumed the final frames.
@@ -276,27 +291,52 @@ public final class MorsePlayer {
         }
     }
 
-    private boolean writeSilence(int gen, AudioTrack t, double durationMs) {
+    private boolean writeSilence(int gen, AudioTrack t, double durationMs, SignalState signal) {
         long frames = msToFrames(durationMs);
         if (frames <= 0) return true;
         byte[] silence = new byte[CHUNK_FRAMES * 2];
+        if (signal == null || !signal.noiseEnabled()) {
+            // Fast path: a zero-filled buffer is reused for every chunk.
+            long remaining = frames;
+            while (remaining > 0) {
+                if (cancelled || generation != gen) return false;
+                int chunk = (int) Math.min(CHUNK_FRAMES, remaining);
+                int bytes = chunk * 2;
+                int offset = 0;
+                while (offset < bytes) {
+                    int n = t.write(silence, offset, bytes - offset);
+                    if (n < 0) return false;
+                    offset += n;
+                }
+                remaining -= chunk;
+            }
+            return true;
+        }
         long remaining = frames;
         while (remaining > 0) {
             if (cancelled || generation != gen) return false;
             int chunk = (int) Math.min(CHUNK_FRAMES, remaining);
+            for (int i = 0; i < chunk; i++) {
+                int value = (int) Math.round(signal.noiseSample());
+                if (value > 32767) value = 32767;
+                if (value < -32768) value = -32768;
+                silence[i * 2] = (byte) (value & 0xFF);
+                silence[i * 2 + 1] = (byte) ((value >> 8) & 0xFF);
+            }
             int bytes = chunk * 2;
             int offset = 0;
             while (offset < bytes) {
-                int written = t.write(silence, offset, bytes - offset);
-                if (written < 0) return false;
-                offset += written;
+                int n = t.write(silence, offset, bytes - offset);
+                if (n < 0) return false;
+                offset += n;
             }
             remaining -= chunk;
         }
         return true;
     }
 
-    private boolean writeTone(int gen, AudioTrack t, double durationMs, int toneHz, int volumePercent) {
+    private boolean writeTone(int gen, AudioTrack t, double durationMs, int toneHz,
+                              int volumePercent, SignalState signal) {
         long frames = msToFrames(durationMs);
         if (frames <= 0) return true;
         final double frequency = Math.max(80, Math.min(3000, toneHz));
@@ -320,7 +360,9 @@ public final class MorsePlayer {
                         envelope = (frames - position) / (double) (fadeFrames + 1.0);
                     }
                 }
-                double sample = Math.sin(phase) * amplitude * envelope;
+                double toneGain = signal == null ? 1.0 : signal.toneGain();
+                double noise = signal == null ? 0.0 : signal.noiseSample();
+                double sample = Math.sin(phase) * amplitude * envelope * toneGain + noise;
                 phase += phaseStep;
                 if (phase > 2.0 * Math.PI) phase -= 2.0 * Math.PI;
                 int value = (int) Math.round(sample);
@@ -339,6 +381,49 @@ public final class MorsePlayer {
             writtenFrames += chunk;
         }
         return true;
+    }
+
+    /**
+     * Per-playback state for continuous band noise and a slow random tone
+     * amplitude walk. It is created and consumed only by the audio writer thread.
+     */
+    private static final class SignalState {
+        private final boolean noise;
+        private final boolean fading;
+        private final Random random = new Random();
+        private final double noiseAmplitude;
+        private double gain = 1.0;
+        private double target = 1.0;
+        private long nextTargetToneSample = 0;
+        private long toneSamples = 0;
+
+        SignalState(MorsePlaybackOptions options, int volumePercent) {
+            noise = options != null && options.isBackgroundNoise();
+            fading = options != null && options.isRandomFading();
+            double volumeScale = Math.max(0.35, Math.min(1.0, volumePercent / 100.0));
+            noiseAmplitude = 0.04 * 32767.0 * volumeScale;
+        }
+
+        boolean noiseEnabled() {
+            return noise;
+        }
+
+        double noiseSample() {
+            if (!noise) return 0.0;
+            return (random.nextDouble() * 2.0 - 1.0) * noiseAmplitude;
+        }
+
+        double toneGain() {
+            if (!fading) return 1.0;
+            if (toneSamples >= nextTargetToneSample) {
+                target = 0.5 + random.nextDouble() * 0.5;
+                nextTargetToneSample = toneSamples
+                        + (long) (SAMPLE_RATE * (0.12 + random.nextDouble() * 0.22));
+            }
+            gain += (target - gain) * 0.00035;
+            toneSamples++;
+            return gain;
+        }
     }
 
     private static long msToFrames(double ms) {

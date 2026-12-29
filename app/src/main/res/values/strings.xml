@@ -86,7 +86,64 @@
     <string name="train_callsigns_desc">模拟呼号，熟悉字母与数字混合发送。</string>
     <string name="train_plain_title">文本抄收</string>
     <string name="train_plain_desc">用自己准备的文本进行完整听抄。</string>
+    <string name="train_qso_title">模拟真实通联</string>
+    <string name="train_qso_desc">模拟台发报、抄错降速和换呼号；可加干扰台，用屏幕发报或文字回复。</string>
     <string name="train_tip">提示：先在「学习」里熟悉新字符，再到「训练」巩固。所有听写都可以用屏幕键盘或系统键盘完成。</string>
+
+    <!-- Simulated real CW contact -->
+    <string name="qso_title">模拟真实 CW 通联</string>
+    <string name="qso_station_label">对方呼号</string>
+    <string name="qso_station_unknown">?</string>
+    <string name="qso_status_listening">模拟台正在发报……</string>
+    <string name="qso_status_waiting">听完后，用屏幕发报或文字回复对方呼号。</string>
+    <string name="qso_status_user_tx">正在发报你的回复……</string>
+    <string name="qso_status_confirming">抄收正确，正在完成通联……</string>
+    <string name="qso_status_success">通联成功！</string>
+    <string name="qso_status_paused">已暂停，点「再听一次」继续。</string>
+    <string name="qso_speed_line">当前 %1$d WPM · 连续失败 %2$d/%3$d</string>
+    <string name="qso_session_stats">已完成 %1$d 次通联</string>
+    <string name="qso_btn_replay">再听一次</string>
+    <string name="qso_feedback_correct">正确：%1$s</string>
+    <string name="qso_feedback_wrong_slow">抄收错误：你发出的是「%1$s」。对方把速度降到 %2$d WPM 重新发报。</string>
+    <string name="qso_feedback_new_station">连续失败，模拟台换了一个呼号，速度回到 %1$d WPM。</string>
+    <string name="qso_feedback_empty_keyer">先按键发报，或点「发送呼号」。</string>
+    <string name="qso_answer_title">回复通联</string>
+    <string name="qso_answer_desc">听清对方呼号后，选择下面的回复方式发报。</string>
+    <string name="qso_input_method_label">回复方式</string>
+    <string name="qso_input_keyer">屏幕发报</string>
+    <string name="qso_input_text">文字输入</string>
+    <string name="qso_key_mode_label">发报键型</string>
+    <string name="qso_key_single">单键</string>
+    <string name="qso_key_dual">双键</string>
+    <string name="qso_keyer_single_hint">点按为点，长按为划；停顿片刻分隔字母，发完点「发送呼号」。</string>
+    <string name="qso_keyer_dual_hint">点按两个按钮分别发点和划；停顿片刻分隔字母，发完点「发送呼号」。</string>
+    <string name="qso_keyer_text_label">已发报</string>
+    <string name="qso_keyer_text_empty">（尚未发报）</string>
+    <string name="qso_keyer_pattern_label">当前电码</string>
+    <string name="qso_keyer_pattern_empty">—</string>
+    <string name="qso_keyer_single_button">发报键 · 点按=点，长按=划</string>
+    <string name="qso_dit">· 点</string>
+    <string name="qso_dah">— 划</string>
+    <string name="qso_btn_send_keyer">发送呼号</string>
+    <string name="qso_btn_send_text">发送呼号</string>
+    <string name="qso_btn_clear">清空</string>
+    <string name="qso_text_hint">输入你听到的对方呼号</string>
+    <string name="qso_feedback_empty_text">先输入你听到的对方呼号。</string>
+    <string name="qso_feedback_unsupported">呼号只能使用字母、数字和常用标点。</string>
+    <string name="qso_settings_title">训练设置</string>
+    <string name="qso_settings_desc">调整模拟台的速度与干扰；修改发报速度或干扰台会开始新一轮通联。</string>
+    <string name="qso_setting_speed">初始发报速度（WPM）</string>
+    <string name="qso_setting_speed_step">抄错后降速（WPM/次）</string>
+    <string name="qso_setting_fail_limit">连续失败多少次后换呼号</string>
+    <string name="qso_setting_qrm">模拟干扰台</string>
+    <string name="qso_setting_qrm_hint">干扰台会在模拟台发报时加入另一路较弱的 CW 信号；关闭即不加。</string>
+    <string name="qso_qrm_off">关闭</string>
+    <string name="qso_qrm_weak">弱</string>
+    <string name="qso_qrm_medium">中</string>
+    <string name="qso_qrm_strong">强</string>
+    <string name="qso_wpm_option">%1$d WPM</string>
+    <string name="qso_step_option">%1$d WPM</string>
+    <string name="qso_fail_option">%1$d 次</string>
 
     <!-- Tools -->
     <string name="tools_header_title">听与看</string>
@@ -99,7 +156,7 @@
     <string name="tools_settings_desc">速度、Farnsworth 间隔、音调、音量与主题。</string>
     <string name="tools_about_title">关于 BG8LNG CW 训练</string>
     <string name="tools_about_desc">了解 LCWO，以及 BG8LNG 的 Android 离线二次开发。</string>
-    <string name="tools_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、单词/呼号听写、文本抄收、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.0.5 · 本应用以 GNU AGPL 3.0 发布，与 LCWO 官方无关。</string>
+    <string name="tools_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发，是 BG8LNG 的个人非官方项目。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、代码组听抄、单词/呼号听写、文本抄收、模拟真实 CW 通联、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.1.0 · 本应用以 GNU AGPL 3.0 发布。</string>
 
     <!-- Stats -->
     <string name="stats_summary_title">学习概览</string>
@@ -138,21 +195,21 @@
     <string name="koch_learn_desc">点击「试听」反复听新字符，记住完整的声音，而不是数点划。</string>
     <string name="koch_listen">试听</string>
     <string name="koch_learn_practice_title">听音辨认练习</string>
-    <string name="koch_learn_practice_desc">随机播放本课字符，从下方选项中选择答案；不计成绩，只用来熟悉声音。</string>
-    <string name="koch_practice_ready">点击「播放字符」开始；听完后从下方选项中选择答案。</string>
+    <string name="koch_learn_practice_desc">随机播放本课字符，从下方选项中选择答案；答对自动播放下一个，答错会提示并重播。</string>
+    <string name="koch_practice_ready">点击「播放字符」开始；听完后点选下方字符。</string>
     <string name="koch_practice_playing">正在播放……</string>
-    <string name="koch_practice_finished_hidden">听完了，请点击下方字符选出答案。</string>
+    <string name="koch_practice_finished_hidden">听完后点选你听到的字符。</string>
     <string name="koch_practice_options_label">选择你听到的字符</string>
-    <string name="koch_practice_correct">正确！答案就是 %1$s。</string>
-    <string name="koch_practice_wrong">不对，你选的是 %1$s；正确答案是 %2$s。</string>
+    <string name="koch_practice_correct">正确：%1$s</string>
+    <string name="koch_practice_wrong">你选的是「%1$s」，不对。再听一次。</string>
     <string name="koch_practice_pattern_format">电码：%1$s</string>
     <string name="koch_practice_btn_play">播放字符</string>
     <string name="koch_practice_btn_replay">再听一次</string>
-    <string name="koch_practice_btn_next">下一个</string>
+    <string name="koch_practice_btn_next">跳过</string>
     <string name="koch_practice_placeholder">?</string>
     <string name="koch_start_test">进入听抄检测</string>
     <string name="koch_learn_time_hint">学习与练习时间会自动累计到今日目标。</string>
-    <string name="koch_practice_stopped">播放已停止，可再听一次或直接选择答案。</string>
+    <string name="koch_practice_stopped">播放已停止，可再听一次。</string>
     <string name="koch_chars_label">点击字符试听</string>
     <string name="koch_duration_title">单次练习时长</string>
     <string name="dur_1">1 分钟</string>
@@ -185,6 +242,17 @@
     <string name="player_dict_ready">第 %1$d / %2$d 题。需要时点击「重播当前」。</string>
     <string name="player_dict_correct_playing">正在播放正确答案……</string>
     <string name="input_title_copy">抄收输入</string>
+    <string name="copy_input_method_label">输入方式</string>
+    <string name="copy_input_candidates">字符候选</string>
+    <string name="copy_input_keyboard">键盘输入</string>
+    <string name="copy_candidates_label">本次听抄字符（点按填入，退格删除）</string>
+    <string name="copy_candidates_helper">点击下方字符依次填入；候选来自本次听抄内容。</string>
+    <string name="copy_backspace">退格</string>
+    <string name="advanced_options_title">高级听抄选项</string>
+    <string name="advanced_options_desc">为听抄音频增加更多真实感；设置会被记住，并在下次开始播放时生效。</string>
+    <string name="advanced_noise">加入背噪</string>
+    <string name="advanced_fading">音调随机强弱变化</string>
+    <string name="advanced_apply_hint">模拟真实波段环境；听不清时可以关闭。</string>
     <string name="input_hint">输入你听到的字符</string>
     <string name="input_helper_copy">空格可以省略，核对时会自动对齐分组。</string>
     <string name="input_empty_error">还没有输入内容，先写下你听到的字符。</string>
@@ -404,9 +472,9 @@
     <string name="settings_reset_done">训练记录已清除</string>
     <string name="settings_reset_settings_done">已恢复默认设置</string>
     <string name="settings_about_title">关于</string>
-    <string name="settings_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、单词/呼号听写、文本抄收、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.0.5 · 本应用以 GNU AGPL 3.0 发布，与 LCWO 官方无关。</string>
+    <string name="settings_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发，是 BG8LNG 的个人非官方项目。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、代码组听抄、单词/呼号听写、文本抄收、模拟真实 CW 通联、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.1.0 · 本应用以 GNU AGPL 3.0 发布。</string>
     <string name="settings_preview_label">CQ 示例试听</string>
-    <string name="settings_version">版本 1.0.5</string>
+    <string name="settings_version">版本 1.1.0</string>
 
     <!-- Misc -->
     <string name="recent_session_item">%1$s · %2$s</string>

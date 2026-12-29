@@ -3,6 +3,7 @@ package com.bg8lng.cwtrainer.core;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,6 +31,7 @@ public final class MorseTable {
     public static final String WORD_SEPARATOR = " / ";
 
     private static final Map<Character, String> ENCODE = new LinkedHashMap<>();
+    private static final Map<String, Character> DECODE = new HashMap<>();
 
     static {
         String[][] letters = {
@@ -64,6 +66,9 @@ public final class MorseTable {
         for (String[] row : punctuation) {
             ENCODE.put(row[0].charAt(0), row[1]);
         }
+        for (Map.Entry<Character, String> entry : ENCODE.entrySet()) {
+            DECODE.put(entry.getValue(), entry.getKey());
+        }
     }
 
     public static String pattern(char c) {
@@ -72,6 +77,12 @@ public final class MorseTable {
 
     public static boolean isSupported(char c) {
         return ENCODE.containsKey(Character.toUpperCase(c));
+    }
+
+    /** Decodes a dot/dash pattern such as "-.-" into a character, or null if unknown. */
+    public static Character decodePattern(String pattern) {
+        if (pattern == null || pattern.isEmpty()) return null;
+        return DECODE.get(pattern);
     }
 
     public static List<Character> allCharacters() {

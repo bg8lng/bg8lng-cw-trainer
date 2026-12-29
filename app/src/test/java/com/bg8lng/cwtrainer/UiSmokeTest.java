@@ -16,6 +16,7 @@ import com.bg8lng.cwtrainer.ui.DictationActivity;
 import com.bg8lng.cwtrainer.ui.KochPracticeActivity;
 import com.bg8lng.cwtrainer.ui.MainActivity;
 import com.bg8lng.cwtrainer.ui.MorseMachineActivity;
+import com.bg8lng.cwtrainer.ui.QsoSimulationActivity;
 import com.bg8lng.cwtrainer.ui.SettingsActivity;
 import com.bg8lng.cwtrainer.ui.Text2CwActivity;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -148,6 +149,18 @@ public class UiSmokeTest {
         MorseMachineActivity activity = controller.get();
         assertNotNull(activity.findViewById(R.id.mmTargetChar));
         assertNotNull(activity.findViewById(R.id.mmAnswerInput));
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void qsoSimulationScreenLaunches() {
+        ActivityController<QsoSimulationActivity> controller =
+                Robolectric.buildActivity(QsoSimulationActivity.class).setup();
+        QsoSimulationActivity activity = controller.get();
+        assertNotNull(activity.findViewById(R.id.qsoStationCall));
+        assertNotNull(activity.findViewById(R.id.qsoInputModeChips));
+        assertNotNull(activity.findViewById(R.id.qsoSpeedChips));
+        assertNotNull(activity.findViewById(R.id.advNoiseSwitch));
         controller.pause().stop().destroy();
     }
 

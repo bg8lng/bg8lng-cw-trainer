@@ -97,6 +97,7 @@ public class CopyPracticeActivity extends BaseCwActivity {
     private TextView inputFeedback;
     private MaterialButton btnCheck;
     private MaterialButton btnClear;
+    private CopyInputController copyInput;
 
     private View resultCard;
     private TextView resultAccuracy;
@@ -127,6 +128,7 @@ public class CopyPracticeActivity extends BaseCwActivity {
         setupSettingsToolbar(toolbar, getString(MODE_PLAIN.equals(sessionMode)
                 ? R.string.copy_title_plain : R.string.copy_title_groups));
         setupControls();
+        copyInput = new CopyInputController(this);
         prepareSession();
         lastAppliedSettings = cwSettings;
     }
@@ -382,6 +384,7 @@ public class CopyPracticeActivity extends BaseCwActivity {
             }
             btnPlay.setEnabled(true);
         }
+        if (copyInput != null) copyInput.setCandidates(error == null ? sentText : "");
         updateSettingsSummary();
     }
 
@@ -419,7 +422,7 @@ public class CopyPracticeActivity extends BaseCwActivity {
         btnCheck.setEnabled(false);
         setSettingsEnabled(false);
         applyKeepScreenOn(true);
-        player.play(timeline, new MorsePlayer.Listener() {
+        player.play(timeline, advancedPlaybackOptions(), new MorsePlayer.Listener() {
             @Override
             public void onProgress(int percent) {
                 if (phase == Phase.PLAYING) playerProgress.setProgressCompat(percent, true);

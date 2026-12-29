@@ -2,6 +2,7 @@ package com.bg8lng.cwtrainer.core;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -28,6 +29,9 @@ public class MorseCoreTest {
         assertEquals("-.-.--", MorseTable.pattern('!'));
         assertEquals(".----", MorseTable.pattern('1'));
         assertEquals("--..--", MorseTable.pattern(','));
+        assertEquals(Character.valueOf('C'), MorseTable.decodePattern("-.-."));
+        assertEquals(Character.valueOf('0'), MorseTable.decodePattern("-----"));
+        assertNull(MorseTable.decodePattern("...x"));
         assertEquals("... --- ...", MorseTable.encodeText("SOS"));
         assertEquals("... --- ... / - . ... -", MorseTable.encodeText("SOS TEST"));
     }

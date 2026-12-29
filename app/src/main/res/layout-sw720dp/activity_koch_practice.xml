@@ -41,6 +41,7 @@
 
                 <include layout="@layout/view_koch_lesson_card" />
                 <include layout="@layout/view_koch_tip_card" />
+                <include layout="@layout/view_advanced_options_card" />
             </LinearLayout>
 
             <LinearLayout

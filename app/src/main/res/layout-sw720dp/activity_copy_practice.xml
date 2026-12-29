@@ -40,6 +40,7 @@
                 android:orientation="vertical">
 
                 <include layout="@layout/view_copy_settings_card" />
+                <include layout="@layout/view_advanced_options_card" />
             </LinearLayout>
 
             <LinearLayout

@@ -33,6 +33,8 @@ public class TrainFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         cardsContainer = view.findViewById(R.id.trainCardsContainer);
         List<HubCards.Spec> specs = new ArrayList<>();
+        specs.add(new HubCards.Spec(R.drawable.ic_qso, R.string.train_qso_title,
+                R.string.train_qso_desc, v -> startActivity(new Intent(requireContext(), QsoSimulationActivity.class))));
         specs.add(new HubCards.Spec(R.drawable.ic_headset, R.string.train_mm_title,
                 R.string.train_mm_desc, v -> startActivity(new Intent(requireContext(), MorseMachineActivity.class))));
         specs.add(new HubCards.Spec(R.drawable.ic_timer, R.string.train_groups_title,

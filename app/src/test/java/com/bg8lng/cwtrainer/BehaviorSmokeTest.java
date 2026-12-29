@@ -2,10 +2,12 @@ package com.bg8lng.cwtrainer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
+import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -31,6 +33,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
+import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import java.lang.reflect.Field;
@@ -181,11 +184,12 @@ public class BehaviorSmokeTest {
         assertNotNull(chipM);
 
         chipM.performClick();
-        assertEquals(activity.getString(R.string.koch_practice_wrong, "M", "K"),
+        assertEquals(activity.getString(R.string.koch_practice_wrong, "M"),
                 ((TextView) activity.findViewById(R.id.kochPracticeFeedback)).getText().toString());
-        assertEquals("K", ((TextView) activity.findViewById(R.id.kochPracticeChar))
+        // A wrong choice keeps the character hidden; Morse Machine style.
+        assertEquals("?", ((TextView) activity.findViewById(R.id.kochPracticeChar))
                 .getText().toString());
-        assertFalse(chipK.isEnabled());
+        assertTrue(chipK.isEnabled());
 
         // Reset the answer state and choose the correct option.
         Field answeredField = KochPracticeActivity.class.getDeclaredField("learnAnswered");
@@ -194,11 +198,95 @@ public class BehaviorSmokeTest {
         Field selectedField = KochPracticeActivity.class.getDeclaredField("learnSelected");
         selectedField.setAccessible(true);
         selectedField.setChar(activity, '?');
+        Field hadErrorField = KochPracticeActivity.class.getDeclaredField("learnHadError");
+        hadErrorField.setAccessible(true);
+        hadErrorField.setBoolean(activity, false);
         charField.setChar(activity, 'K');
         update.invoke(activity);
         chipK.performClick();
         assertEquals(activity.getString(R.string.koch_practice_correct, "K"),
                 ((TextView) activity.findViewById(R.id.kochPracticeFeedback)).getText().toString());
+        Field pendingField = KochPracticeActivity.class.getDeclaredField("learnAutoAdvancePending");
+        pendingField.setAccessible(true);
+        assertTrue(pendingField.getBoolean(activity));
+        // After the same short delay used by Morse Machine, the next character
+        // is picked and played automatically.
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));
+        assertEquals('M', charField.getChar(activity));
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void copyInputCandidatesAppendAndKeyboardModeHidesThem() {
+        SettingsStore settings = new SettingsStore(ApplicationProvider.getApplicationContext());
+        settings.setCopyCandidatesEnabled(true);
+        ProgressStore store = new ProgressStore(ApplicationProvider.getApplicationContext());
+        store.resetAll();
+        Intent i = new Intent(ApplicationProvider.getApplicationContext(), KochPracticeActivity.class);
+        i.putExtra(KochPracticeActivity.EXTRA_LESSON, 1);
+        ActivityController<KochPracticeActivity> controller =
+                Robolectric.buildActivity(KochPracticeActivity.class, i).setup();
+        KochPracticeActivity activity = controller.get();
+        activity.findViewById(R.id.btnKochStartTest).performClick();
+        ChipGroup candidates = activity.findViewById(R.id.copyCandidates);
+        assertTrue(candidates.getChildCount() >= 3);
+        Chip first = (Chip) candidates.getChildAt(0);
+        String expected = first.getText().toString();
+        first.performClick();
+        TextInputEditText input = activity.findViewById(R.id.answerInput);
+        assertEquals(expected, input.getText().toString());
+
+        ChipGroup modes = activity.findViewById(R.id.inputMethodChips);
+        modes.check(R.id.chipInputKeyboard);
+        assertEquals(View.GONE, candidates.getVisibility());
+        assertEquals(View.VISIBLE, activity.findViewById(R.id.answerInput).getVisibility());
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void advancedListeningSwitchesPersist() {
+        ActivityController<CopyPracticeActivity> controller =
+                Robolectric.buildActivity(CopyPracticeActivity.class).setup();
+        CopyPracticeActivity activity = controller.get();
+        com.google.android.material.materialswitch.MaterialSwitch noise =
+                activity.findViewById(R.id.advNoiseSwitch);
+        com.google.android.material.materialswitch.MaterialSwitch fading =
+                activity.findViewById(R.id.advFadingSwitch);
+        assertNotNull(noise);
+        assertNotNull(fading);
+        noise.setChecked(true);
+        fading.setChecked(true);
+        SettingsStore settings = new SettingsStore(ApplicationProvider.getApplicationContext());
+        assertTrue(settings.isListenNoiseEnabled());
+        assertTrue(settings.isListenFadingEnabled());
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void qsoWrongAnswerLowersSpeedAndChangesStationAfterLimit() throws Exception {
+        SettingsStore settings = new SettingsStore(ApplicationProvider.getApplicationContext());
+        settings.setQsoSpeed(20);
+        settings.setQsoSpeedStep(2);
+        settings.setQsoFailureLimit(2);
+        ActivityController<com.bg8lng.cwtrainer.ui.QsoSimulationActivity> controller =
+                Robolectric.buildActivity(com.bg8lng.cwtrainer.ui.QsoSimulationActivity.class).setup();
+        com.bg8lng.cwtrainer.ui.QsoSimulationActivity activity = controller.get();
+        Field callField = com.bg8lng.cwtrainer.ui.QsoSimulationActivity.class
+                .getDeclaredField("stationCall");
+        callField.setAccessible(true);
+        String firstCall = (String) callField.get(activity);
+        Method wrong = com.bg8lng.cwtrainer.ui.QsoSimulationActivity.class
+                .getDeclaredMethod("handleWrongAnswer", String.class);
+        wrong.setAccessible(true);
+        wrong.invoke(activity, "TEST");
+        Field speedField = com.bg8lng.cwtrainer.ui.QsoSimulationActivity.class
+                .getDeclaredField("currentWpm");
+        speedField.setAccessible(true);
+        assertEquals(18, speedField.getInt(activity));
+        wrong.invoke(activity, "TEST");
+        assertNotEquals("After the failure limit the station callsign should change",
+                firstCall, callField.get(activity));
+        assertTrue(speedField.getInt(activity) == 20);
         controller.pause().stop().destroy();
     }
 

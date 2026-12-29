@@ -337,6 +337,7 @@ public class MorseMachineActivity extends BaseCwActivity {
             mmFeedback.setTextColor(ContextCompat.getColor(this, R.color.md_on_surface_variant));
         }
         player.play(MorseTimeline.build(String.valueOf(currentChar), cwSettings, 220),
+                advancedPlaybackOptions(),
                 new MorsePlayer.Listener() {
                     @Override
                     public void onFinished() {

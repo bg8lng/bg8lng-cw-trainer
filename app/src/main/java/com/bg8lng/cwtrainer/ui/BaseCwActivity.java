@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.bg8lng.cwtrainer.R;
+import com.bg8lng.cwtrainer.audio.MorsePlaybackOptions;
 import com.bg8lng.cwtrainer.audio.MorsePlayer;
 import com.bg8lng.cwtrainer.core.CwSettings;
 import com.bg8lng.cwtrainer.data.ProgressStore;
@@ -17,6 +18,7 @@ import com.bg8lng.cwtrainer.data.SettingsStore;
 import com.bg8lng.cwtrainer.util.Haptics;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 /**
  * Shared plumbing for all CW activities: settings snapshot, two audio players
@@ -39,6 +41,34 @@ public abstract class BaseCwActivity extends AppCompatActivity {
         cwSettings = settingsStore.getCwSettings();
         player = new MorsePlayer();
         previewPlayer = new MorsePlayer();
+    }
+
+    @Override
+    public void onContentChanged() {
+        super.onContentChanged();
+        bindAdvancedOptions();
+    }
+
+    private void bindAdvancedOptions() {
+        if (settingsStore == null) return;
+        MaterialSwitch noise = findViewById(R.id.advNoiseSwitch);
+        MaterialSwitch fading = findViewById(R.id.advFadingSwitch);
+        if (noise != null) {
+            noise.setChecked(settingsStore.isListenNoiseEnabled());
+            noise.setOnCheckedChangeListener((button, checked) ->
+                    settingsStore.setListenNoiseEnabled(checked));
+        }
+        if (fading != null) {
+            fading.setChecked(settingsStore.isListenFadingEnabled());
+            fading.setOnCheckedChangeListener((button, checked) ->
+                    settingsStore.setListenFadingEnabled(checked));
+        }
+    }
+
+    /** Playback effects selected in the advanced listening options card. */
+    protected MorsePlaybackOptions advancedPlaybackOptions() {
+        return new MorsePlaybackOptions(settingsStore.isListenNoiseEnabled(),
+                settingsStore.isListenFadingEnabled());
     }
 
     protected void setupToolbar(MaterialToolbar bar, CharSequence title) {

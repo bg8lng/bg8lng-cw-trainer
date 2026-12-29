@@ -317,7 +317,8 @@ public class DictationActivity extends BaseCwActivity {
         waveView.setActive(true);
         playerStatus.setText(getString(R.string.player_dict_playing, index + 1, total));
         btnPlay.setEnabled(true);
-        player.play(MorseTimeline.build(expected, cwSettings, 260), new MorsePlayer.Listener() {
+        player.play(MorseTimeline.build(expected, cwSettings, 260), advancedPlaybackOptions(),
+                new MorsePlayer.Listener() {
             @Override
             public void onFinished() {
                 if (!roundActive) return;
@@ -336,7 +337,8 @@ public class DictationActivity extends BaseCwActivity {
     private void playCorrectAnswer(String word) {
         waveView.setActive(true);
         playerStatus.setText(R.string.player_dict_correct_playing);
-        player.play(MorseTimeline.build(word, cwSettings, 260), new MorsePlayer.Listener() {
+        player.play(MorseTimeline.build(word, cwSettings, 260), advancedPlaybackOptions(),
+                new MorsePlayer.Listener() {
             @Override
             public void onFinished() {
                 waveView.setActive(false);

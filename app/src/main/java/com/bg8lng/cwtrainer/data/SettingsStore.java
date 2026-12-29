@@ -120,6 +120,95 @@ public final class SettingsStore {
     }
 
     // ---------------------------------------------------------------------
+    // Advanced listening effects and copy input
+    // ---------------------------------------------------------------------
+
+    /** Adds band noise to copy/listening playback when enabled. */
+    public boolean isListenNoiseEnabled() {
+        return prefs.getBoolean("listen_noise", false);
+    }
+
+    public void setListenNoiseEnabled(boolean on) {
+        prefs.edit().putBoolean("listen_noise", on).apply();
+    }
+
+    /** Randomly varies tone strength (fading) during copy/listening playback. */
+    public boolean isListenFadingEnabled() {
+        return prefs.getBoolean("listen_fading", false);
+    }
+
+    public void setListenFadingEnabled(boolean on) {
+        prefs.edit().putBoolean("listen_fading", on).apply();
+    }
+
+    /** Whether copy modules default to on-screen character candidates. */
+    public boolean isCopyCandidatesEnabled() {
+        return prefs.getBoolean("copy_candidates", true);
+    }
+
+    public void setCopyCandidatesEnabled(boolean on) {
+        prefs.edit().putBoolean("copy_candidates", on).apply();
+    }
+
+    // ---------------------------------------------------------------------
+    // Simulated real CW contact
+    // ---------------------------------------------------------------------
+
+    public int getQsoSpeed() {
+        return Math.max(8, Math.min(40, prefs.getInt("qso_speed", 20)));
+    }
+
+    public void setQsoSpeed(int wpm) {
+        prefs.edit().putInt("qso_speed", Math.max(8, Math.min(40, wpm))).apply();
+    }
+
+    public int getQsoSpeedStep() {
+        return Math.max(1, Math.min(5, prefs.getInt("qso_speed_step", 2)));
+    }
+
+    public void setQsoSpeedStep(int step) {
+        prefs.edit().putInt("qso_speed_step", Math.max(1, Math.min(5, step))).apply();
+    }
+
+    public int getQsoFailureLimit() {
+        return Math.max(2, Math.min(6, prefs.getInt("qso_failure_limit", 3)));
+    }
+
+    public void setQsoFailureLimit(int limit) {
+        prefs.edit().putInt("qso_failure_limit", Math.max(2, Math.min(6, limit))).apply();
+    }
+
+    /** 0 = off, 1 = weak, 2 = medium, 3 = strong interfering station. */
+    public int getQsoQrmLevel() {
+        return Math.max(0, Math.min(3, prefs.getInt("qso_qrm_level", 0)));
+    }
+
+    public void setQsoQrmLevel(int level) {
+        prefs.edit().putInt("qso_qrm_level", Math.max(0, Math.min(3, level))).apply();
+    }
+
+    /** "keyer" (on-screen CW sending) or "text" (type the callsign). */
+    public String getQsoInputMode() {
+        String v = prefs.getString("qso_input_mode", "keyer");
+        return "text".equals(v) ? "text" : "keyer";
+    }
+
+    public void setQsoInputMode(String mode) {
+        prefs.edit().putString("qso_input_mode",
+                "text".equals(mode) ? "text" : "keyer").apply();
+    }
+
+    /** "single" (one key, tap/long press) or "dual" (separate dit/dah keys). */
+    public String getQsoKeyMode() {
+        return "single".equals(prefs.getString("qso_key_mode", "dual")) ? "single" : "dual";
+    }
+
+    public void setQsoKeyMode(String mode) {
+        prefs.edit().putString("qso_key_mode",
+                "single".equals(mode) ? "single" : "dual").apply();
+    }
+
+    // ---------------------------------------------------------------------
     // Practice defaults
     // ---------------------------------------------------------------------
 
@@ -209,6 +298,15 @@ public final class SettingsStore {
         e.remove("theme_mode");
         e.remove("keep_screen_on");
         e.remove("haptics");
+        e.remove("listen_noise");
+        e.remove("listen_fading");
+        e.remove("copy_candidates");
+        e.remove("qso_speed");
+        e.remove("qso_speed_step");
+        e.remove("qso_failure_limit");
+        e.remove("qso_qrm_level");
+        e.remove("qso_input_mode");
+        e.remove("qso_key_mode");
         e.remove("koch_duration_min");
         e.remove("groups_duration_min");
         e.remove("groups_mode");
