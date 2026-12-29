@@ -76,6 +76,16 @@ public class MorseCoreTest {
     }
 
     @Test
+    public void onScreenKeyerTimingUsesStandardCwUnits() {
+        assertEquals(60.0, KeyerTiming.dotMs(20), 0.0001);
+        assertEquals(180.0, KeyerTiming.dashMs(20), 0.0001);
+        assertEquals(120.0, KeyerTiming.dashThresholdMs(20), 0.0001);
+        assertEquals(60.0, KeyerTiming.elementMs(20, '.'), 0.0001);
+        assertEquals(180.0, KeyerTiming.elementMs(20, '-'), 0.0001);
+        assertEquals(150.0, KeyerTiming.dotMs(8), 0.0001);
+    }
+
+    @Test
     public void farnsworthSpacingMatchesLcwoFormula() {
         CwSettings s = new CwSettings(20, 15, 800, 80);
         double dot = 1200.0 / 20;

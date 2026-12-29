@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
 import android.os.Looper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 
@@ -19,6 +20,7 @@ import com.bg8lng.cwtrainer.data.SettingsStore;
 import com.bg8lng.cwtrainer.ui.CopyPracticeActivity;
 import com.bg8lng.cwtrainer.ui.KochPracticeActivity;
 import com.bg8lng.cwtrainer.ui.MorseMachineActivity;
+import com.bg8lng.cwtrainer.ui.QsoSimulationActivity;
 import com.bg8lng.cwtrainer.ui.SettingsActivity;
 import com.bg8lng.cwtrainer.ui.Text2CwActivity;
 import com.google.android.material.slider.Slider;
@@ -288,6 +290,97 @@ public class BehaviorSmokeTest {
                 firstCall, callField.get(activity));
         assertTrue(speedField.getInt(activity) == 20);
         controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void qsoSingleKeyStartsOnPressAndCompletesCwTiming() throws Exception {
+        SettingsStore settings = new SettingsStore(ApplicationProvider.getApplicationContext());
+        settings.setQsoInputMode("keyer");
+        settings.setQsoKeyMode("single");
+        settings.setQsoSpeed(20);
+        ActivityController<QsoSimulationActivity> controller =
+                Robolectric.buildActivity(QsoSimulationActivity.class).setup();
+        QsoSimulationActivity activity = controller.get();
+        enterQsoKeyerWaiting(activity);
+
+        Field patternField = QsoSimulationActivity.class.getDeclaredField("keyPattern");
+        patternField.setAccessible(true);
+        Field busyField = QsoSimulationActivity.class.getDeclaredField("keyerToneBusy");
+        busyField.setAccessible(true);
+        Field heldField = QsoSimulationActivity.class.getDeclaredField("singleKeyHeld");
+        heldField.setAccessible(true);
+        Method start = QsoSimulationActivity.class.getDeclaredMethod("startSingleKeyPress");
+        start.setAccessible(true);
+        Method release = QsoSimulationActivity.class.getDeclaredMethod("releaseSingleKeyPress");
+        release.setAccessible(true);
+        Method clear = QsoSimulationActivity.class.getDeclaredMethod("clearKeyerState");
+        clear.setAccessible(true);
+
+        assertTrue((Boolean) start.invoke(activity));
+        assertEquals("The element is not decoded until release or the long-press threshold",
+                "", patternField.get(activity).toString());
+        assertTrue((Boolean) busyField.get(activity));
+        assertTrue((Boolean) heldField.get(activity));
+        release.invoke(activity);
+        assertEquals(".", patternField.get(activity).toString());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(70));
+        assertFalse("A quick tap is padded to a proper dit",
+                (Boolean) busyField.get(activity));
+
+        clear.invoke(activity);
+        enterQsoKeyerWaiting(activity);
+        assertTrue((Boolean) start.invoke(activity));
+        ShadowSystemClock.advanceBy(Duration.ofMillis(125));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("-", patternField.get(activity).toString());
+        release.invoke(activity);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(70));
+        assertFalse((Boolean) busyField.get(activity));
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void qsoDualKeyStartsElementOnTouchDown() throws Exception {
+        SettingsStore settings = new SettingsStore(ApplicationProvider.getApplicationContext());
+        settings.setQsoInputMode("keyer");
+        settings.setQsoKeyMode("dual");
+        settings.setQsoSpeed(20);
+        ActivityController<QsoSimulationActivity> controller =
+                Robolectric.buildActivity(QsoSimulationActivity.class).setup();
+        QsoSimulationActivity activity = controller.get();
+        enterQsoKeyerWaiting(activity);
+        Field patternField = QsoSimulationActivity.class.getDeclaredField("keyPattern");
+        patternField.setAccessible(true);
+        Field busyField = QsoSimulationActivity.class.getDeclaredField("keyerToneBusy");
+        busyField.setAccessible(true);
+
+        View dit = activity.findViewById(R.id.btnQsoDit);
+        MotionEvent down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 10, 10, 0);
+        dit.dispatchTouchEvent(down);
+        down.recycle();
+        assertEquals(".", patternField.get(activity).toString());
+        assertTrue((Boolean) busyField.get(activity));
+        MotionEvent up = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 10, 10, 0);
+        dit.dispatchTouchEvent(up);
+        up.recycle();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(130));
+        assertFalse((Boolean) busyField.get(activity));
+        controller.pause().stop().destroy();
+    }
+
+    private static void enterQsoKeyerWaiting(QsoSimulationActivity activity) throws Exception {
+        Field phaseField = QsoSimulationActivity.class.getDeclaredField("phase");
+        phaseField.setAccessible(true);
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Object waiting = Enum.valueOf((Class<? extends Enum>) phaseField.getType(), "WAITING");
+        phaseField.set(activity, waiting);
+        Field wpmField = QsoSimulationActivity.class.getDeclaredField("currentWpm");
+        wpmField.setAccessible(true);
+        wpmField.setInt(activity, 20);
+        Method setControls = QsoSimulationActivity.class
+                .getDeclaredMethod("setAnswerControlsEnabled", boolean.class);
+        setControls.setAccessible(true);
+        setControls.invoke(activity, true);
     }
 
     @Test

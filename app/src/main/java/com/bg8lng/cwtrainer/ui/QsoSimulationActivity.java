@@ -15,11 +15,13 @@ import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 
 import com.bg8lng.cwtrainer.R;
+import com.bg8lng.cwtrainer.audio.LiveTonePlayer;
 import com.bg8lng.cwtrainer.audio.MorsePlaybackOptions;
 import com.bg8lng.cwtrainer.audio.MorsePlayer;
 import com.bg8lng.cwtrainer.core.CallsignGenerator;
 import com.bg8lng.cwtrainer.core.CopyScorer;
 import com.bg8lng.cwtrainer.core.CwSettings;
+import com.bg8lng.cwtrainer.core.KeyerTiming;
 import com.bg8lng.cwtrainer.core.MorseTable;
 import com.bg8lng.cwtrainer.core.MorseTimeline;
 import com.bg8lng.cwtrainer.data.SettingsStore;
@@ -31,6 +33,8 @@ import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.Locale;
 import java.util.Random;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
@@ -55,10 +59,13 @@ public class QsoSimulationActivity extends BaseCwActivity {
 
     private final Random random = new Random();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Handler keyerHandler = new Handler(Looper.getMainLooper());
     private final StringBuilder keyPattern = new StringBuilder();
     private final StringBuilder keyText = new StringBuilder();
+    private final Deque<Character> keyerToneQueue = new ArrayDeque<>();
 
     private MorsePlayer qrmPlayer;
+    private LiveTonePlayer liveTonePlayer;
     private Phase phase = Phase.WAITING;
     private String stationCall = "";
     private String previousCall = "";
@@ -75,8 +82,10 @@ public class QsoSimulationActivity extends BaseCwActivity {
     private boolean started = false;
     private boolean restartOnResume = false;
     private boolean answerEnabled = false;
-    private boolean keyDownTracking = false;
-    private long keyDownAtMs = 0L;
+    private boolean keyerToneBusy = false;
+    private boolean singleKeyHeld = false;
+    private boolean singleElementRecorded = false;
+    private long singleKeyDownAtMs = 0L;
 
     private TextView qsoStationCall;
     private TextView qsoStatus;
@@ -122,11 +131,29 @@ public class QsoSimulationActivity extends BaseCwActivity {
         }
     };
 
+    private final Runnable singleDashRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!singleKeyHeld || singleElementRecorded || !keyerToneBusy) return;
+            singleElementRecorded = true;
+            recordKeyerElement('-');
+            long elapsed = Math.round(SystemClock.elapsedRealtime() - singleKeyDownAtMs);
+            long remaining = Math.max(0L,
+                    Math.round(KeyerTiming.dashMs(currentWpm)) - elapsed);
+            if (remaining > 0L) {
+                keyerHandler.postDelayed(QsoSimulationActivity.this::stopSingleTone, remaining);
+            } else {
+                stopSingleTone();
+            }
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_qso_simulation);
         qrmPlayer = new MorsePlayer();
+        liveTonePlayer = new LiveTonePlayer();
         inputMode = settingsStore.getQsoInputMode();
         keyMode = settingsStore.getQsoKeyMode();
         baseWpm = settingsStore.getQsoSpeed();
@@ -204,29 +231,50 @@ public class QsoSimulationActivity extends BaseCwActivity {
             }
         });
 
-        btnQsoSingleKey.setOnLongClickListener(v -> true);
         btnQsoSingleKey.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
-                keyDownTracking = true;
-                keyDownAtMs = SystemClock.elapsedRealtime();
-                v.setPressed(true);
+                boolean started = startSingleKeyPress();
+                v.setPressed(started);
                 return true;
             }
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                boolean wasTracking = keyDownTracking;
-                keyDownTracking = false;
+            if (action == MotionEvent.ACTION_UP) {
                 v.setPressed(false);
-                if (wasTracking && action == MotionEvent.ACTION_UP) {
-                    long held = SystemClock.elapsedRealtime() - keyDownAtMs;
-                    addKeyerElement(held >= 220L ? '-' : '.');
-                }
+                releaseSingleKeyPress();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                v.setPressed(false);
+                cancelSingleKeyPress();
                 return true;
             }
             return true;
         });
-        btnQsoDit.setOnClickListener(v -> addKeyerElement('.'));
-        btnQsoDah.setOnClickListener(v -> addKeyerElement('-'));
+        View.OnTouchListener dualKeyListener = (v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                boolean started = triggerDualElement(
+                        v.getId() == R.id.btnQsoDit ? '.' : '-');
+                v.setPressed(started);
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.setPressed(false);
+                return true;
+            }
+            return true;
+        };
+        btnQsoDit.setOnTouchListener(dualKeyListener);
+        btnQsoDah.setOnTouchListener(dualKeyListener);
+        View.OnClickListener dualClickListener = v -> triggerDualElement(
+                v.getId() == R.id.btnQsoDit ? '.' : '-');
+        btnQsoDit.setOnClickListener(dualClickListener);
+        btnQsoDah.setOnClickListener(dualClickListener);
+        btnQsoSingleKey.setOnClickListener(v -> {
+            if (startSingleKeyPress()) {
+                releaseSingleKeyPress();
+            }
+        });
         btnQsoKeySend.setOnClickListener(v -> sendKeyerAnswer());
         btnQsoKeyClear.setOnClickListener(v -> clearKeyerState());
         btnQsoSendText.setOnClickListener(v -> sendTextAnswer());
@@ -415,47 +463,174 @@ public class QsoSimulationActivity extends BaseCwActivity {
 
     private void setAnswerControlsEnabled(boolean enabled) {
         answerEnabled = enabled;
-        qsoTextInput.setEnabled(enabled);
-        btnQsoSendText.setEnabled(enabled);
-        btnQsoClearText.setEnabled(enabled);
-        btnQsoKeySend.setEnabled(enabled);
-        btnQsoKeyClear.setEnabled(enabled);
+        if (!enabled) {
+            cancelKeyerTonesInternal();
+            if (liveTonePlayer != null) liveTonePlayer.stop();
+        } else if (!"text".equals(inputMode)) {
+            ensureLiveToneStarted();
+        } else {
+            cancelKeyerTonesInternal();
+            if (liveTonePlayer != null) liveTonePlayer.stop();
+        }
+        refreshKeyerControls();
+    }
+
+    private void refreshKeyerControls() {
         boolean single = "single".equals(keyMode);
-        btnQsoSingleKey.setEnabled(enabled && single);
-        btnQsoDit.setEnabled(enabled && !single);
-        btnQsoDah.setEnabled(enabled && !single);
-        btnQsoReplay.setEnabled(phase == Phase.WAITING);
+        boolean toneSettled = !keyerToneBusy && !singleKeyHeld;
+        qsoTextInput.setEnabled(answerEnabled);
+        btnQsoSendText.setEnabled(answerEnabled);
+        btnQsoClearText.setEnabled(answerEnabled);
+        btnQsoKeySend.setEnabled(answerEnabled && toneSettled);
+        btnQsoKeyClear.setEnabled(answerEnabled);
+        btnQsoSingleKey.setEnabled(answerEnabled && single);
+        btnQsoDit.setEnabled(answerEnabled && !single);
+        btnQsoDah.setEnabled(answerEnabled && !single);
+        btnQsoReplay.setEnabled(answerEnabled && phase == Phase.WAITING && toneSettled);
+    }
+
+    private void ensureLiveToneStarted() {
+        if (liveTonePlayer == null) return;
+        int tone = cwSettings.getToneHz();
+        int volume = cwSettings.getVolumePercent();
+        if (liveTonePlayer.isRunning()) {
+            liveTonePlayer.updateTone(tone, volume);
+        } else {
+            liveTonePlayer.start(tone, volume);
+        }
+    }
+
+    private boolean canKeyNow() {
+        return answerEnabled && phase == Phase.WAITING && "keyer".equals(inputMode);
+    }
+
+    private boolean startSingleKeyPress() {
+        if (!canKeyNow() || !"single".equals(keyMode)) return false;
+        if (singleKeyHeld || keyerToneBusy) return false;
+        ensureLiveToneStarted();
+        singleKeyHeld = true;
+        singleElementRecorded = false;
+        singleKeyDownAtMs = SystemClock.elapsedRealtime();
+        keyerToneBusy = true;
+        liveTonePlayer.setToneOn(true);
+        hapticTap();
+        clearFocusForKeyer();
+        long threshold = Math.max(1L,
+                Math.round(KeyerTiming.dashThresholdMs(currentWpm)));
+        keyerHandler.postDelayed(singleDashRunnable, threshold);
+        refreshKeyerControls();
+        return true;
+    }
+
+    private void releaseSingleKeyPress() {
+        if (!singleKeyHeld) return;
+        singleKeyHeld = false;
+        keyerHandler.removeCallbacks(singleDashRunnable);
+        if (!singleElementRecorded && keyerToneBusy) {
+            long elapsed = Math.round(SystemClock.elapsedRealtime() - singleKeyDownAtMs);
+            singleElementRecorded = true;
+            recordKeyerElement('.');
+            long dotMs = Math.max(1L, Math.round(KeyerTiming.dotMs(currentWpm)));
+            long remaining = dotMs - elapsed;
+            if (remaining > 0L) {
+                keyerHandler.postDelayed(this::stopSingleTone, remaining);
+            } else {
+                stopSingleTone();
+            }
+        }
+        refreshKeyerControls();
+    }
+
+    private void cancelSingleKeyPress() {
+        cancelKeyerTonesInternal();
+        refreshKeyerControls();
+    }
+
+    private void stopSingleTone() {
+        if (liveTonePlayer != null) liveTonePlayer.setToneOn(false);
+        keyerToneBusy = false;
+        refreshKeyerControls();
+    }
+
+    private boolean triggerDualElement(char element) {
+        if (!canKeyNow() || !"dual".equals(keyMode)) return false;
+        if (singleKeyHeld) return false;
+        recordKeyerElement(element);
+        hapticTap();
+        clearFocusForKeyer();
+        enqueueKeyerTone(element);
+        return true;
+    }
+
+    private void enqueueKeyerTone(char element) {
+        keyerToneQueue.addLast(element);
+        if (!keyerToneBusy) {
+            keyerToneBusy = true;
+            startNextKeyerTone();
+        }
+        refreshKeyerControls();
+    }
+
+    private void startNextKeyerTone() {
+        if (keyerToneQueue.isEmpty()) {
+            keyerToneBusy = false;
+            refreshKeyerControls();
+            return;
+        }
+        char element = keyerToneQueue.removeFirst();
+        liveTonePlayer.setToneOn(true);
+        long duration = Math.max(1L,
+                Math.round(KeyerTiming.elementMs(currentWpm, element)));
+        long gapMs = Math.max(1L, Math.round(KeyerTiming.dotMs(currentWpm)));
+        keyerHandler.postDelayed(() -> {
+            if (liveTonePlayer != null) liveTonePlayer.setToneOn(false);
+            keyerHandler.postDelayed(this::afterKeyerToneGap, gapMs);
+        }, duration);
+    }
+
+    private void afterKeyerToneGap() {
+        if (keyerToneQueue.isEmpty()) {
+            keyerToneBusy = false;
+            refreshKeyerControls();
+        } else {
+            startNextKeyerTone();
+        }
+    }
+
+    private void cancelKeyerTonesInternal() {
+        keyerHandler.removeCallbacksAndMessages(null);
+        keyerToneQueue.clear();
+        keyerToneBusy = false;
+        singleKeyHeld = false;
+        singleElementRecorded = false;
+        if (liveTonePlayer != null) liveTonePlayer.setToneOn(false);
     }
 
     private void clearAnswerInputs() {
+        cancelKeyerTonesInternal();
         handler.removeCallbacks(flushKeyerRunnable);
         qsoTextInput.setText("");
         keyPattern.setLength(0);
         keyText.setLength(0);
         updateKeyerViews();
+        refreshKeyerControls();
     }
 
     private void clearKeyerState() {
+        cancelKeyerTonesInternal();
         handler.removeCallbacks(flushKeyerRunnable);
         keyPattern.setLength(0);
         keyText.setLength(0);
         updateKeyerViews();
+        refreshKeyerControls();
     }
 
-    private void addKeyerElement(char element) {
+    private void recordKeyerElement(char element) {
         if (!answerEnabled || phase != Phase.WAITING) return;
         handler.removeCallbacks(flushKeyerRunnable);
         keyPattern.append(element);
         updateKeyerViews();
-        hapticTap();
-        playSideTone(element);
-        clearFocusForKeyer();
         handler.postDelayed(flushKeyerRunnable, KEY_ELEMENT_GAP_MS);
-    }
-
-    private void playSideTone(char element) {
-        CwSettings settings = simSettings(currentWpm);
-        previewPlayer.play(MorseTimeline.build(element == '-' ? "T" : "E", settings, 0), null);
     }
 
     private void flushKeyerLetter() {
@@ -475,7 +650,7 @@ public class QsoSimulationActivity extends BaseCwActivity {
     }
 
     private void sendKeyerAnswer() {
-        if (!answerEnabled || phase != Phase.WAITING) return;
+        if (!answerEnabled || phase != Phase.WAITING || keyerToneBusy || singleKeyHeld) return;
         handler.removeCallbacks(flushKeyerRunnable);
         flushKeyerLetter();
         String answer = CopyScorer.normalizeAnswer(keyText.toString());
@@ -634,11 +809,24 @@ public class QsoSimulationActivity extends BaseCwActivity {
             restartOnResume = false;
             startNewContact();
         }
+        if (answerEnabled && !"text".equals(inputMode)) {
+            ensureLiveToneStarted();
+        }
+        refreshKeyerControls();
     }
 
     @Override
     protected void onStop() {
         handler.removeCallbacksAndMessages(null);
+        keyerHandler.removeCallbacksAndMessages(null);
+        keyerToneQueue.clear();
+        keyerToneBusy = false;
+        singleKeyHeld = false;
+        singleElementRecorded = false;
+        if (liveTonePlayer != null) {
+            liveTonePlayer.setToneOn(false);
+            liveTonePlayer.stop();
+        }
         if (qrmPlayer != null) qrmPlayer.stop();
         if (phase == Phase.LISTENING || phase == Phase.TRANSMITTING
                 || phase == Phase.CONFIRMING) {
@@ -650,6 +838,8 @@ public class QsoSimulationActivity extends BaseCwActivity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        keyerHandler.removeCallbacksAndMessages(null);
+        if (liveTonePlayer != null) liveTonePlayer.release();
         if (qrmPlayer != null) qrmPlayer.release();
         super.onDestroy();
     }
