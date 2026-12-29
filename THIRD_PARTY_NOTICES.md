@@ -17,11 +17,11 @@ Apache-2.0 全文见 `third_party/Apache-2.0.txt`。
 
 | 名称 | 方式 | 许可证 | 版权/来源 |
 | --- | --- | --- | --- |
-| LCWO — Learn CW Online | 参考其 Koch 课程顺序、Morse Machine、训练模式与 Farnsworth 参数；本项目为独立实现 | GNU AGPL 3.0 | Fabian Kurz（DJ5CW）及贡献者，https://github.com/dj1yfk/lcwo · https://lcwo.net/ |
+| LCWO — Learn CW Online | 参考其 Koch 课程顺序、Morse Machine、训练模式与 Farnsworth 参数；本项目为 BG8LNG 独立开发的非官方实现 | GNU AGPL 3.0 | Fabian Kurz（DJ5CW）及贡献者，https://github.com/dj1yfk/lcwo · https://lcwo.net/ |
 | jscwlib | 采用其 Farnsworth 间距经验公式 | MIT | © 2020 Fabian Kurz, DJ1YFK，https://github.com/dj1yfk/jscwlib |
 
 jscwlib 的 MIT 许可证全文见 `third_party/jscwlib-MIT.txt`。
-LCWO 与本项目不存在官方隶属、赞助或背书关系。
+LCWO 是 Fabian Kurz（DJ5CW）及贡献者维护的项目；本应用是 BG8LNG 独立开发的非官方项目，感谢 LCWO 的启发。
 
 ## 仅用于测试的依赖
 

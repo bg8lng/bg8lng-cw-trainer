@@ -1,8 +1,8 @@
 # BG8LNG CW 训练（Android）
 
-一个参考 [LCWO — Learn CW Online](https://lcwo.net/) 的离线摩尔斯电码训练 Android 应用，由业余无线电爱好者 **BG8LNG** 二次开发。界面、音频、评分、数据存储全部在本机完成，不需要账号、服务器或网络。**本应用与 LCWO 官方无关。**
+一个受 [LCWO — Learn CW Online](https://lcwo.net/) 训练方法启发的离线摩尔斯电码训练 Android 应用，由业余无线电爱好者 **BG8LNG** 独立开发。界面、音频、评分、数据存储全部在本机完成，不需要账号、服务器或网络。LCWO 是 Fabian Kurz（DJ5CW）等人维护的优秀在线平台，欢迎前往原站体验；本项目是 BG8LNG 的个人非官方项目。
 
-> **v1.0.4 更新（首个公开版本）**：应用名称改为「BG8LNG CW 训练」，与 LCWO 官方名称区分；公开仓库不包含任何发布签名密钥；补充第三方组件与图标许可证声明；发布构建支持在本机私有签名配置下完成。v1.0.3 的 Koch 学习模式、多选听音辨认与学习时长累计功能均保留。
+> **v1.0.4 更新（首个公开版本）**：应用名称改为「BG8LNG CW 训练」，以更清楚地表明这是 BG8LNG 的独立项目；公开仓库不包含任何发布签名密钥；补充第三方组件与图标许可证声明；发布构建支持在本机私有签名配置下完成。v1.0.3 的 Koch 学习模式、多选听音辨认与学习时长累计功能均保留。
 
 ## 功能
 
@@ -90,7 +90,7 @@ keyAlias=你的别名
 keyPassword=你的口令
 ```
 
-未提供签名配置时 `assembleRelease` 生成未签名 APK。调试包与发布包的包名分别为 `com.dshgo.lcwo.debug` 和 `com.dshgo.lcwo`（包名沿用历史标识，不表示与 LCWO 官方有关）。
+未提供签名配置时 `assembleRelease` 生成未签名 APK。调试包与发布包的包名分别为 `com.dshgo.lcwo.debug` 和 `com.dshgo.lcwo`（包名沿用历史标识）。
 
 ### 验证
 
@@ -102,4 +102,4 @@ keyPassword=你的口令
 
 本应用为独立实现，参考了 LCWO 的 Koch 课程、Morse Machine 思路、训练模式与 Farnsworth 参数，以及 jscwlib 的间距经验公式。LCWO 由 Fabian Kurz（DJ5CW）及贡献者开发，以 GNU AGPL 3.0 发布；本应用同样以 **GNU AGPL 3.0** 发布，详见 [LICENSE](LICENSE)。
 
-第三方组件、来源说明和许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 及 `third_party/` 目录。应用名称、Logo 与界面设计由 BG8LNG 创作；部分操作图标采用或改写自 Google Material Icons（Apache-2.0）。应用名称与 LCWO 不同，且本应用与 LCWO 官方无关。
+第三方组件、来源说明和许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 及 `third_party/` 目录。应用名称、Logo 与界面设计由 BG8LNG 创作；部分操作图标采用或改写自 Google Material Icons（Apache-2.0）。LCWO 的名称及相关权利归其作者与贡献者所有，本项目感谢 LCWO 与 jscwlib 带来的启发。
