@@ -27,7 +27,7 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
 
-        <com.dshgo.lcwo.ui.widget.BarChartView
+        <com.bg8lng.cwtrainer.ui.widget.BarChartView
             android:id="@+id/weeklyChart"
             android:layout_width="match_parent"
             android:layout_height="168dp"

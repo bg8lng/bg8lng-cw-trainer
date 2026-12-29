@@ -21,7 +21,7 @@
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <com.dshgo.lcwo.ui.widget.MorseWaveView
+        <com.bg8lng.cwtrainer.ui.widget.MorseWaveView
             android:id="@+id/waveView"
             android:layout_width="match_parent"
             android:layout_height="72dp"

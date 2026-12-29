@@ -2,6 +2,8 @@
 
 一个受 [LCWO — Learn CW Online](https://lcwo.net/) 训练方法启发的离线摩尔斯电码训练 Android 应用，由业余无线电爱好者 **BG8LNG** 独立开发。界面、音频、评分、数据存储全部在本机完成，不需要账号、服务器或网络。LCWO 是 Fabian Kurz（DJ5CW）等人维护的优秀在线平台，欢迎前往原站体验；本项目是 BG8LNG 的个人非官方项目。
 
+> **v1.0.5 更新**：Android 包名改为 `com.bg8lng.cwtrainer`；由于包名变更，旧版无法直接覆盖升级，请先卸载旧版再安装 v1.0.5，应用内训练记录会重新开始。应用名称与功能同 v1.0.4。
+>
 > **v1.0.4 更新（首个公开版本）**：应用名称改为「BG8LNG CW 训练」，以更清楚地表明这是 BG8LNG 的独立项目；公开仓库不包含任何发布签名密钥；补充第三方组件与图标许可证声明；发布构建支持在本机私有签名配置下完成。v1.0.3 的 Koch 学习模式、多选听音辨认与学习时长累计功能均保留。
 
 ## 功能
@@ -55,7 +57,7 @@ LCWO（Learn CW Online）是由 Fabian Kurz（DJ5CW）等业余无线电爱好�
 ## 项目结构
 
 ```
-app/src/main/java/com/dshgo/lcwo/
+app/src/main/java/com/bg8lng/cwtrainer/
   core/         Morse 表、时序、评分、分组生成、Koch 课程、Morse Machine、词库/呼号
   audio/        MorsePlayer（AudioTrack 音频引擎）
   data/         SettingsStore、ProgressStore、SessionRecord
@@ -90,13 +92,13 @@ keyAlias=你的别名
 keyPassword=你的口令
 ```
 
-未提供签名配置时 `assembleRelease` 生成未签名 APK。调试包与发布包的包名分别为 `com.dshgo.lcwo.debug` 和 `com.dshgo.lcwo`（包名沿用历史标识）。
+未提供签名配置时 `assembleRelease` 生成未签名 APK。调试包与发布包的包名分别为 `com.bg8lng.cwtrainer.debug` 和 `com.bg8lng.cwtrainer`。v1.0.4 及更早版本使用不同包名，无法直接覆盖升级；请先卸载旧版再安装 v1.0.5。
 
 ### 验证
 
 - 40 项单元/界面测试全部通过：22 项核心算法测试（Morse 时序、Farnsworth、评分对齐、Koch/Morse Machine/词库/呼号生成）、9 项 Robolectric 界面启动测试（手机底部导航、平板 NavigationRail、全部练习页面、双栏布局与首页快捷入口）和 9 项流程行为测试（Koch 学习模式与时长累计、Koch 多选选项判对判错、Koch 判分/升级/回到学习模式、代码组保存、Morse Machine 作答、Text2CW 实时转换与默认 BG8LNG 示例、设置回显）。
 - Android Lint：0 error；仅有未使用资源、性能提示等 warning。
-- 发布 APK（v1.0.4，versionCode 5）约 4.9 MB，minSdk 26 / targetSdk 34，使用 APK Signature Scheme v2 签名并通过 `zipalign` 校验。
+- 发布 APK（v1.0.5，versionCode 6）约 4.9 MB，minSdk 26 / targetSdk 34，使用 APK Signature Scheme v2 签名并通过 `zipalign` 校验。
 
 ## 许可与致谢
 

@@ -57,7 +57,7 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="13sp" />
 
-        <com.dshgo.lcwo.ui.widget.MorseWaveView
+        <com.bg8lng.cwtrainer.ui.widget.MorseWaveView
             android:id="@+id/mmWave"
             android:layout_width="match_parent"
             android:layout_height="62dp"

@@ -99,7 +99,7 @@
     <string name="tools_settings_desc">速度、Farnsworth 间隔、音调、音量与主题。</string>
     <string name="tools_about_title">关于 BG8LNG CW 训练</string>
     <string name="tools_about_desc">了解 LCWO，以及 BG8LNG 的 Android 离线二次开发。</string>
-    <string name="tools_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、单词/呼号听写、文本抄收、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.0.4 · 本应用以 GNU AGPL 3.0 发布，与 LCWO 官方无关。</string>
+    <string name="tools_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、单词/呼号听写、文本抄收、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.0.5 · 本应用以 GNU AGPL 3.0 发布，与 LCWO 官方无关。</string>
 
     <!-- Stats -->
     <string name="stats_summary_title">学习概览</string>
@@ -404,9 +404,9 @@
     <string name="settings_reset_done">训练记录已清除</string>
     <string name="settings_reset_settings_done">已恢复默认设置</string>
     <string name="settings_about_title">关于</string>
-    <string name="settings_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、单词/呼号听写、文本抄收、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.0.4 · 本应用以 GNU AGPL 3.0 发布，与 LCWO 官方无关。</string>
+    <string name="settings_about_body">LCWO（Learn CW Online，lcwo.net）是由 Fabian Kurz（DJ5CW）等业余无线电爱好者开发的在线摩尔斯电码学习平台。它采用 Koch 方法提供系统课程，并配有代码组、单词、呼号、文本抄收、Morse Machine、Text2CW 等训练工具；源码以 GNU AGPL 3.0 开源发布（git.fkurz.net/dj1yfk/lcwo）。\n\nBG8LNG 二次开发简介：本应用由业余无线电爱好者 BG8LNG 在 LCWO 的训练理念与公开算法基础上，面向 Android 手机和平板进行离线二次开发。应用重新实现了 Koch 40 课（学习练习 + 听抄检测）、Morse Machine、单词/呼号听写、文本抄收、文本转 CW、字符表和训练统计；所有数据保存在本机，无需账号、联网或排行榜。\n\n版本 1.0.5 · 本应用以 GNU AGPL 3.0 发布，与 LCWO 官方无关。</string>
     <string name="settings_preview_label">CQ 示例试听</string>
-    <string name="settings_version">版本 1.0.4</string>
+    <string name="settings_version">版本 1.0.5</string>
 
     <!-- Misc -->
     <string name="recent_session_item">%1$s · %2$s</string>
